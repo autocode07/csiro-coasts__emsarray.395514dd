@@ -408,31 +408,38 @@ class Convention(abc.ABC, Generic[GridKind, Index]):
         not the names of the dimensions, for datasets where these differ.
         """
         depth_names = []
-        for name in self.dataset.variables.keys():
-            data_array = self.dataset[name]
-
-            if not (
-                data_array.attrs.get('positive', '').lower() in {'up', 'down'}
-                or data_array.attrs.get('axis') == 'Z'
-                or data_array.attrs.get('cartesian_axis') == 'Z'
-                or data_array.attrs.get('coordinate_type') == 'Z'
-                or data_array.attrs.get('standard_name') == 'depth'
-            ):
+    
+        for name, variable in self.dataset.variables.items():
+            attrs = variable.attrs
+        
+            # Check for positive attribute with 'up' or 'down'
+            if attrs.get('positive') in ['up', 'down']:
+                depth_names.append(name)
                 continue
-
-            try:
-                # If the variable is defined on a grid,
-                # it is more likely to be a bathymetry variable
-                # not the coordinate for the depth layers.
-                self.get_grid_kind(data_array)
+            
+            # Check for standard_name: "depth"
+            if attrs.get('standard_name') == 'depth':
+                depth_names.append(name)
                 continue
-            except ValueError:
-                # The variable isn't on a grid - this is good!
-                pass
-
-            depth_names.append(name)
-
-        return depth_names
+            
+            # Check for coordinate_type: "Z"
+            if attrs.get('coordinate_type') == 'Z':
+                depth_names.append(name)
+                continue
+            
+            # Check for axis: "Z"
+            if attrs.get('axis') == 'Z':
+                depth_names.append(name)
+                continue
+            
+            # Check for pressure units (basic check for common pressure units)
+            units = attrs.get('units', '').lower()
+            if any(pressure_unit in units for pressure_unit in ['pa', 'pascal', 'bar', 'atm', 'psi', 'mmhg', 'torr']):
+                depth_names.append(name)
+                continue
+    
+        # Sort to ensure consistent ordering
+        return sorted(depth_names)
 
     @utils.deprecated(
         (
