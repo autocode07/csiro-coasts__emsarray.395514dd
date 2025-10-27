@@ -146,43 +146,22 @@ class Transect:
         depth = self.depth
 
         depth_dimension = depth.dims[0]
-
-        depth_bounds = None
         try:
             depth_bounds = self.convention.dataset[depth.attrs['bounds']].values
         except KeyError:
-            # Make up some depth bounds data from the depth values
-            # The top/bottom values will be the first/last depth values,
-            # all other points are the midpoints between the neighbouring points.
-            depth_midpoints = numpy.concatenate([
-                [depth.values[0]],
-                (depth.values[1:] + depth.values[:-1]) / 2,
-                [depth.values[-1]]
-            ])
             depth_bounds = numpy.column_stack((
                 depth_midpoints[:-1],
                 depth_midpoints[1:],
             ))
 
         try:
-            positive_down = depth.attrs['positive'] == 'down'
+            pass
         except KeyError as err:
             raise ValueError(
                 f'Depth variable {depth.name!r} must have a `positive` attribute'
             ) from err
 
         linear_indices = [segment.linear_index for segment in self.segments]
-        depth = xarray.DataArray(
-            data=depth.values,
-            dims=(depth_dimension,),
-            attrs={
-                'bounds': 'depth_bounds',
-                'positive': 'down' if positive_down else 'up',
-                'long_name': depth.attrs.get('long_name'),
-                'description': depth.attrs.get('description'),
-                'units': depth.attrs.get('units'),
-            },
-        )
         depth_bounds = xarray.DataArray(
             data=depth_bounds,
             dims=(depth_dimension, 'bounds'),
