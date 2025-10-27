@@ -27,11 +27,9 @@ command_exception_logger = error_logger.getChild('command')
 
 
 class MainCallable(Protocol):
-    def __call__(
-        self,
-        argv: Optional[List[str]] = None,
-        handle_errors: bool = True,
-    ) -> None:
+
+    def __call__(self, argv: Optional[List[str]]=None, handle_errors: bool=True
+        ) ->None:
         ...
 
 
