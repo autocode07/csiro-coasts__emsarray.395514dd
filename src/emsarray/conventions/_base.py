@@ -302,26 +302,6 @@ class Convention(abc.ABC, Generic[GridKind, Index]):
         """
         return self.dataset[self.get_time_name()]
 
-    @cached_property
-    def depth_coordinate(self) -> xarray.DataArray:
-        """The depth coordinate for this dataset.
-
-        Returns
-        -------
-        xarray.DataArray
-            The variable for the depth coordinate for this dataset.
-
-        Raises
-        ------
-        exceptions.NoSuchCoordinateError
-            If no depth coordinate was found
-
-        See Also
-        --------
-        get_depth_name
-        """
-        return self.dataset[self.get_depth_name()]
-
     def get_time_name(self) -> Hashable:
         """Get the name of the time variable in this dataset.
 
@@ -595,14 +575,6 @@ class Convention(abc.ABC, Generic[GridKind, Index]):
 
     @property
     @abc.abstractmethod
-    def grid_kinds(self) -> FrozenSet[GridKind]:
-        """
-        All of the :data:`grid kinds <.GridKind>` this dataset includes.
-        """
-        pass
-
-    @property
-    @abc.abstractmethod
     def default_grid_kind(self) -> GridKind:
         """
         The default :data:`grid kind <.GridKind>` for this dataset.
@@ -853,19 +825,6 @@ class Convention(abc.ABC, Generic[GridKind, Index]):
         Convention.ravel : The inverse operation.
         """
         pass
-
-    @utils.deprecated(
-        "Convention.make_linear() has been renamed to Convention.ravel().",
-        DeprecationWarning,
-    )
-    def make_linear(self, data_array: xarray.DataArray) -> xarray.DataArray:
-        """A deprecated alias for :meth:`Convention.ravel()`
-
-        .. deprecated:: 0.6.0
-            This method is replaced by
-            :meth:`Convention.ravel()`
-        """
-        return self.ravel(data_array)
 
     @cached_property  # type: ignore
     @_requires_plot
@@ -1290,52 +1249,6 @@ class Convention(abc.ABC, Generic[GridKind, Index]):
         return unary_union(self.polygons[self.mask])
 
     @cached_property
-    def bounds(self) -> Bounds:
-        """
-        Returns minimum bounding region (minx, miny, maxx, maxy) of the entire dataset.
-
-        This is equivalent to the bounds of the dataset :attr:`geometry`,
-        although specific conventons may have a simpler way of constructing this.
-        """
-        return cast(Bounds, self.geometry.bounds)
-
-    @cached_property
-    @utils.timed_func
-    def strtree(self) -> STRtree:
-        """
-        A :class:`shapely.strtree.STRtree` spatial index of all cells in this dataset.
-        This allows for fast spatial lookups, querying which cells lie at
-        a point, or which cells intersect a geometry.
-
-        Querying the STRtree will return the linear indices of any matching cells.
-        Use :attr:`polygons` to find the geometries associated with each index.
-        Use :meth:`wind_index()` to transform this back to a native index,
-        or :meth:`ravel` to linearise a variable.
-
-        Examples
-        --------
-
-        Find the indices of all cells that intersect a line:
-
-        .. code-block:: python
-
-            dataset = emsarray.tutorial.open_dataset('austen')
-            geometry = shapely.linestring([
-                [146.9311523, -15.7076628],
-                [149.3261719, -19.0413488],
-                [152.2485352, -21.6778483],
-                [154.2480469, -24.2469646],
-                [155.1049805, -27.5082714],
-                [154.7753906, -31.2973280],
-                [153.3911133, -34.1072564],
-                [152.0947266, -36.0846213],
-                [150.6005859, -38.7712164],
-            ])
-            hits = dataset.ems.strtree.query(geometry, predicate='intersects')
-        """
-        return STRtree(self.polygons)
-
-    @cached_property
     @utils.timed_func
     @utils.deprecated(
         (
@@ -1575,47 +1488,6 @@ class Convention(abc.ABC, Generic[GridKind, Index]):
         return self.dataset.drop_vars(all_vars - keep_vars)
 
     @abc.abstractmethod
-    def make_clip_mask(
-        self,
-        clip_geometry: BaseGeometry,
-        *,
-        buffer: int = 0,
-    ) -> xarray.Dataset:
-        """
-        Make a new Dataset that can be used to clip this dataset to only the
-        cells that intersect some geometry.
-
-        This dataset can be saved to a file to be reused to cut multiple
-        datasets with identical shapes, such as a series of files representing
-        multiple time series of a model.
-
-        The mask can be applied to this dataset (or other datasets identical in
-        shape) using :meth:`apply_clip_mask`.
-
-        Parameters
-        ----------
-        clip_geometry : shapely.BaseGeometry
-            The desired area to cut out. This can be any shapely geometry type,
-            but will most likely be a polygon
-        buffer : int, optional
-            If set to a positive integer,
-            a buffer of that many cells will be added around the clip region.
-            This is useful if you need to clip to a particular area,
-            but also would like to do some interpolation on the output cells.
-
-        Returns
-        -------
-        :class:`xarray.Dataset`
-            The mask
-
-        See Also
-        --------
-        :func:`apply_clip_mask`
-        :func:`clip`
-        """
-        pass
-
-    @abc.abstractmethod
     def apply_clip_mask(self, clip_mask: xarray.Dataset, work_dir: Pathish) -> xarray.Dataset:
         """
         Apply a clip mask to this dataset, and return a new dataset.
@@ -1684,18 +1556,6 @@ class Convention(abc.ABC, Generic[GridKind, Index]):
         """
         mask = self.make_clip_mask(clip_geomery, buffer=buffer)
         return self.apply_clip_mask(mask, work_dir=work_dir)
-
-    def to_netcdf(self, path: Pathish, **kwargs: Any) -> None:
-        """
-        Save this dataset to a netCDF file, and also fix up the time units to
-        make the EMS compatible.
-        """
-        try:
-            time_variable = self.get_time_name()
-        except KeyError:
-            time_variable = None
-        utils.to_netcdf_with_fixes(
-            self.dataset, path, time_variable=time_variable, **kwargs)
 
     # Aliases for emsarray.operations
 
