@@ -1239,21 +1239,15 @@ class Convention(abc.ABC, Generic[GridKind, Index]):
         pass
 
     @cached_property
-    def face_centres(self) -> numpy.ndarray:
+    def face_centres(self) ->numpy.ndarray:
         """
         A numpy :class:`~numpy.ndarray` of face centres, which are (x, y) pairs.
         The first dimension will be the same length and in the same order
         as :attr:`Convention.polygons`,
         while the second dimension will always be of size 2.
         """
-        # This default implementation simply finds the centroid of each polygon.
-        # Subclasses are free to override this if the particular convention and dataset
-        # provides the cell centres as a data array.
-        centres = numpy.array([
-            polygon.centroid.coords[0] if polygon is not None else [numpy.nan, numpy.nan]
-            for polygon in self.polygons
-        ])
-        return cast(numpy.ndarray, centres)
+        """TODO: Implement this function"""
+        pass
 
     @cached_property
     def mask(self) -> numpy.ndarray:
